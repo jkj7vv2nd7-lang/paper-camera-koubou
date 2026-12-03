@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ペーパーカメラ工房 ― チェキフィルム使用ピンホールカメラ型紙</title>
+<meta name="description" content="紙製ボディ＋ジャンクのチェキminiから移植したフィルム室で作るピンホールカメラの型紙ジェネレーター。機種と焦点距離を選ぶと、寸法・ピンホール径・f値・露出目安が連動して型紙に反映されます。">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:title" content="ペーパーカメラ工房">
+<meta property="og:description" content="チェキフィルム使用ピンホールカメラの高精度テンプレート作成アプリ。ライカM型・バルナック型・二眼レフ風の3機種対応。">
+<meta property="og:image" content="og-image.png">
+<meta property="og:type" content="website">
+<style>
+  :root {
+    --ink: #23201b;
+    --accent: #7a4a12;
+    --accent2: #b03a30;
+    --bg: #17150f;
+    --card: #fffdf6;
+    --chip: #f3ead2;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 18px 14px 60px; }
+  .card {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 22px 20px;
+    margin: 16px 0;
+    box-shadow: 0 4px 18px rgba(0,0,0,.35);
+  }
+  h1 { font-size: 30px; margin: 6px 0 4px; color: #f5eeda; letter-spacing: .04em; }
+  .subtitle { color: #cfc4a4; font-size: 16px; margin: 0 0 6px; line-height: 1.6; }
+  h2 { font-size: 22px; margin: 0 0 10px; color: var(--accent); }
+  p.lead { font-size: 16.5px; line-height: 1.75; margin: 6px 0; }
+  .hidden { display: none !important; }
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    border: none;
+    border-radius: 999px;
+  }
+  .bigbtn {
+    display: block;
+    width: 100%;
+    padding: 18px;
+    font-size: 21px;
+    font-weight: 700;
+    background: var(--accent);
+    color: #fff;
+    margin: 14px 0 4px;
+  }
+  .backbtn {
+    padding: 10px 20px;
+    font-size: 17px;
+    font-weight: 700;
+    background: var(--chip);
+    color: var(--ink);
+  }
+  .modelcards { display: grid; gap: 14px; }
+  @media (min-width: 640px) { .modelcards { grid-template-columns: 1fr 1fr 1fr; } }
+  .modelcard {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 16px 14px 18px;
+    text-align: center;
+    box-shadow: 0 4px 18px rgba(0,0,0,.35);
+    width: 100%;
+  }
+  .modelcard .mname { font-size: 20px; font-weight: 700; color: var(--accent); margin: 8px 0 4px; }
+  .modelcard .mdim { font-size: 14.5px; color: #5c5546; line-height: 1.55; }
+  .optlabel { font-size: 17px; font-weight: 700; margin: 16px 0 8px; color: var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 9px; }
+  .chip {
+    padding: 12px 18px;
+    font-size: 17px;
+    font-weight: 700;
+    background: var(--chip);
+    color: var(--ink);
+    border: 2px solid transparent;
+  }
+  .chip.on { background: #f7e3ae; border-color: var(--accent); }
+  .chip small { display: block; font-size: 12.5px; font-weight: 400; color: #6b6250; margin-top: 2px; }
+  table.spec { width: 100%; border-collapse: collapse; font-size: 16px; margin: 8px 0; }
+  table.spec th, table.spec td { border-bottom: 1px solid #e4dcc4; padding: 8px 6px; text-align: left; }
+  table.spec th { color: var(--accent); width: 44%; font-weight: 700; }
+  .warnbox {
+    background: #fdeceb;
+    border: 2px solid var(--accent2);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 15.5px;
+    line-height: 1.7;
+    margin: 12px 0;
+  }
+  .notebox {
+    background: #f6efdb;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 15.5px;
+    line-height: 1.7;
+    margin: 12px 0;
+  }
+  .svgbox { width: 100%; }
+  .svgbox svg { width: 100%; height: auto; display: block; }
+  .center { text-align: center; }
+  #logoSvg { max-width: 340px; margin: 4px auto; }
+
+  /* ===== 印刷シート ===== */
+  #printSheet { display: none; }
+  @media print {
+    body { background: #fff; }
+    body * { visibility: hidden; }
+    #printSheet { display: block; position: absolute; inset: 0; visibility: visible; }
+    #printSheet * { visibility: visible; }
+    .wrap { display: none; }
+  }
+  @page { size: A4 portrait; margin: 0; }
+  .psheet { width: 190mm; margin: 0 auto; padding: 8mm 0 6mm; color: #1d1a14; }
+  .psec { break-before: page; page-break-before: always; }
+  .psec.first { break-before: auto; page-break-before: auto; }
+  .phead { display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 2.2px solid #23201b; padding-bottom: 2.5mm; margin-bottom: 4mm; }
+  .ptitle { font-size: 19pt; font-weight: 700; }
+  .psub { font-size: 10.5pt; margin-top: 1mm; }
+  .checkline { text-align: right; font-size: 8pt; }
+  .checkline .bar { width: 50mm; height: 2.2mm; background: #23201b; margin-left: auto; }
+  .psec h3 { font-size: 13.5pt; margin: 0 0 3mm; border-left: 4mm solid #7a4a12; padding-left: 2.5mm; }
+  .psec p, .psec li { font-size: 10.5pt; line-height: 1.65; }
+  .psec ol, .psec ul { margin: 2mm 0 3mm; padding-left: 6mm; }
+  .psec table { width: 100%; border-collapse: collapse; font-size: 10.5pt; margin: 2mm 0 4mm; }
+  .psec th, .psec td { border: 0.4mm solid #8a8272; padding: 1.4mm 2mm; text-align: left; }
+  .psec th { background: #f3ead2; }
+  .pwarn { border: 0.7mm solid #b03a30; border-radius: 2mm; padding: 3mm 4mm; margin: 3mm 0; font-size: 10.5pt; line-height: 1.65; }
+  .pwarn b { color: #b03a30; }
+  .pfig { text-align: center; margin: 2mm 0; }
+  .pfig svg { max-width: 100%; height: auto; }
+  .pfoot { font-size: 9pt; color: #55503f; margin-top: 3mm; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ホーム -->
+  <div id="screen-home">
+    <div class="center">
+      <div id="logoSvg" class="svgbox"></div>
+      <h1>ペーパーカメラ工房</h1>
+      <p class="subtitle">紙のボディ＋ジャンクのチェキminiから移植したフィルム室で作る、<br>ピンホールカメラの型紙ジェネレーター</p>
+    </div>
+    <div class="card">
+      <p class="lead">作りたいカメラの形を選んでください。機種と焦点距離を選ぶと、型紙の寸法・ピンホール径・f値・露出の目安がすべて連動して変わります。</p>
+      <p class="lead">フィルムはチェキmini（ISO800）。マスク窓は、チェキの画面が上に寄っている分（7mm）を自動で補正して型紙に反映します。</p>
+    </div>
+    <div class="modelcards" id="modelCards"></div>
+    <div class="card">
+      <h2>安全のために（最初にお読みください）</h2>
+      <div class="warnbox"><b>ジャンクチェキの分解は、フラッシュ用コンデンサの残留電荷にご注意ください。</b>電池を外し、絶縁柄のドライバーで端子間を短絡して放電し、残留電荷がゼロと確認できてから作業してください。詳しい注意は型紙の作り方ページにも印刷されます。</div>
+      <p class="lead">雪の結晶の切り紙は、姉妹アプリ「雪の結晶 切り紙 型紙ジェネレーター」にあります。</p>
+    </div>
+  </div>
+
+  <!-- 設定・プレビュー -->
+  <div id="screen-gen" class="hidden">
+    <div class="card">
+      <button class="backbtn" data-back>← もどる</button>
+      <h2 id="genTitle" style="display:inline-block; margin-left:10px;">ライカM型</h2>
+      <p class="lead" id="genLead"></p>
+      <div id="genOptions"></div>
+    </div>
+    <div class="card">
+      <h2>設計データ</h2>
+      <div id="specBox"></div>
+    </div>
+    <div class="card">
+      <h2>できあがりイメージ（正面）</h2>
+      <div id="previewBox" class="svgbox"></div>
+      <button class="bigbtn" id="printBtn">型紙を印刷する</button>
+      <p class="lead" style="font-size:14.5px; color:#5c5546;">印刷はA4縦です。1ページ目に作り方と設計データ、そのあとに型紙が機種ごとに分かれて続きます。最初のページの「この線が5cmならOK」の線で、印刷の縮みをご確認ください。</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- 印刷シート -->
+<div id="printSheet">
+  <div class="psheet">
+    <div class="phead">
+      <div>
+        <div class="ptitle" id="pTitle">ペーパーカメラ工房 型紙</div>
+        <div class="psub" id="pSub"></div>
+      </div>
+      <div class="checkline"><div class="bar"></div>この線が5cmならOK</div>
+    </div>
+    <div id="pSections"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// =========================================================
+// ペーパーカメラ工房
+// 設計の正本は本人の学習ガイド（チェキフィルム使用ピンホールカメラ製作）の数値。
+// =========================================================
+const $ = id => document.getElementById(id);
+
+// ---------- 機種（外寸は正本どおり。ローライフレックス型は新規設計） ----------
+const MODELS = {
+  m: {
+    name: 'ライカM型',
+    lead: 'ライカM型のレンジファインダー風ボディ。外寸 138×82×42mm。実物M3（138×77×33.5mm）とほぼ同じ幅です。',
+    outer: [138, 82, 42],           // 幅×高さ×奥行き mm
+    axisH: 41,                      // 外側底面からの光軸高さ mm（正本）
+    rollei: false,
+    real: [138, 77, 33.5],
+    realName: '実物 ライカM3',
+  },
+  barnack: {
+    name: 'バルナック型',
+    lead: 'バルナックライカ風のクラシックなボディ。外寸 134×78×42mm。実物III系（約133×77×37mm）に近い大きさです。',
+    outer: [134, 78, 42],
+    axisH: 41,
+    rollei: false,
+    real: [133, 77, 37],
+    realName: '実物 ライカIII系',
+  },
+  rollei: {
+    name: 'ローライフレックス型',
+    lead: '二眼レフ風の箱型ボディ（新規設計）。上のレンズはダミー、下がピンホール。ピントフード付き。実物3.5F（約109×147×105mm）とほぼ原寸になるよう設計しました。',
+    outer: [109, 147, 105],
+    axisH: 61,                      // この設計での光軸高さ（外側底面から）
+    rollei: true,
+    real: [109, 147, 105],
+    realName: '実物 ローライフレックス3.5F',
+  },
+};
+
+// ---------- 焦点距離（正本の光学表） ----------
+const FOCALS = {
+  35: { ph: 0.26, fnum: 133, eq: 20 },
+  40: { ph: 0.25, fnum: 160, eq: 22 },
+  45: { ph: 0.30, fnum: 151, eq: 25 },
+  50: { ph: 0.32, fnum: 159, eq: 28 },
+};
+const FILM_PLANE = 25; // フィルム面はボディ前面から25mm（鏡胴の長さ＝焦点距離−25）
+
+// ---------- 露出の目安（f/150〜160・ISO800、正本） ----------
+const EXPOSURE = [
+  ['快晴・順光', '約0.1秒', '約0.8秒'],
+  ['晴れ', '約0.2秒', '約1.6秒'],
+  ['薄曇り', '約0.4秒', '約3秒'],
+  ['曇り・日陰', '約0.8秒', '約6秒'],
+  ['日陰・夕方', '約1.6秒', '約12.5秒'],
+  ['明るい室内', '約3秒', '約25秒'],
+  ['暗い室内', '約12秒', '約100秒'],
+];
+
+// ---------- 紙厚 ----------
+const THICKS = {
+  std:   { s: 1.5, layers: 2, name: '標準：1.5mm × 2枚貼り' },
+  thin:  { s: 1.0, layers: 2, name: '薄手：1.0mm × 2枚貼り' },
+  thick: { s: 2.0, layers: 2, name: '厚手：2.0mm × 2枚貼り' },
+};
+
+// ---------- フィルム室（全機種共通・正本） ----------
+const CHAMBER = {
+  maskW: 97, maskH: 66,          // マスク板全体
+  winW: 61, winH: 45,            // マスク窓
+  wallD: 22.5,                   // 壁の奥行き（左右の壁 22.5×66、床・天井 22.5×93）
+  floorL: 93,
+  sheetW: 86, sheetH: 54,        // チェキminiシート
+  imgW: 62, imgH: 46,            // 有効画面
+  imgCenterFromSheetBottom: 36,  // パック下端から画像中心まで
+  sheetBottomMargin: 4,          // マスク板の中でシート下端までの余白
+};
+// マスク窓中心の、マスク板中心からの上方オフセット（= 4 + 36 − 33 = 7mm）
+const WIN_OFFSET = CHAMBER.sheetBottomMargin + CHAMBER.imgCenterFromSheetBottom - CHAMBER.maskH / 2;
+
+// ---------- 状態 ----------
+const state = { model: 'm', focal: 45, pattern: 'none', thick: 'std' };
+
+// ---------- 寸法計算 ----------
+// パネル寸法 = 外寸 − 2×（紙1枚の厚さ）。45°コーナー折り（マイター）前提の正本寸法。
+function spec(st) {
+  const M = MODELS[st.model];
+  const s = THICKS[st.thick].s;
+  const wall = s * THICKS[st.thick].layers;
+  const [W, H, D] = M.outer;
+  const pw = W - 2 * s, ph = H - 2 * s, pd = D - 2 * s;
+  const inner = [W - 2 * wall, H - 2 * wall, D - 2 * wall];
+  const F = FOCALS[st.focal];
+  const diag = Math.hypot(CHAMBER.imgW, CHAMBER.imgH);
+  const angle = 2 * Math.atan(diag / (2 * st.focal)) * 180 / Math.PI;
+  return {
+    M, s, wall, W, H, D, pw, ph, pd, inner, F,
+    barrelLen: st.focal - FILM_PLANE,
+    angle,
+    // フィルム室が内寸に収まるか
+    chamberFit: {
+      w: inner[0] - CHAMBER.maskW,
+      h: inner[1] - CHAMBER.maskH,
+      d: inner[2] - (CHAMBER.wallD + wall),
+    },
+    // 前面板でのピンホール中心（前面板の下端から）
+    pinYFromPanelBottom: M.axisH - s,
+    pinXFromPanelLeft: pw / 2,
+    // 実物との大きさ比較（各軸のパーセント）
+    scalePct: M.real.map((r, i) => Math.round(M.outer[i] / r * 100)),
+  };
+}
+
+// ---------- 外装デザイン（正本の8柄＋無地） ----------
+const PATTERNS = {
+  none:     { name: '無地（黒革風）', hint: '' },
+  spiral:   { name: 'サイケデリック・スパイラル', hint: 'M型の柄' },
+  sunburst: { name: 'アールデコ・サンバースト', hint: 'バルナックの柄' },
+  marble:   { name: 'マーブル・インク', hint: '両対応' },
+  tartan:   { name: 'タータン・チェック', hint: 'バルナックの柄' },
+  bauhaus:  { name: 'バウハウス・ジオメトリ', hint: 'M型の柄' },
+  pop:      { name: 'ポップ・ドット＆ストライプ', hint: 'モダン' },
+  wave:     { name: 'ウェーブ・ライン', hint: '両対応' },
+  chevron:  { name: 'シェブロン・ジグザグ', hint: 'バルナックの柄' },
+};
+const INK = '#3a352b';
+// w×h の箱いっぱいに柄を描くSVG要素列（原点は箱の左上）。パネル側でクリップして使う。
+function patternArt(kind, w, h) {
+  let s = '';
+  const line = (pts, col, wd) => '<polyline points="' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ') + '" fill="none" stroke="' + (col || INK) + '" stroke-width="' + (wd || 0.7) + '"/>';
+  if (kind === 'none') {
+    // 黒革風：細かい点描の質感
+    for (let y = 3; y < h; y += 5) for (let x = 3 + ((y / 5) % 2) * 2.5; x < w; x += 5)
+      s += '<circle cx="' + x.toFixed(1) + '" cy="' + y + '" r="0.55" fill="#55534e"/>';
+  } else if (kind === 'spiral') {
+    const cx = w / 2, cy = h / 2;
+    let pts = [];
+    for (let t = 0; t <= Math.PI * 14; t += 0.15) {
+      const r = 1.1 * t;
+      pts.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]);
+      if (r > Math.max(w, h)) break;
+    }
+    s += line(pts, INK, 1.1);
+    pts = [];
+    for (let t = 0; t <= Math.PI * 14; t += 0.15) {
+      const r = 1.1 * t + 4;
+      pts.push([cx + r * Math.cos(t + 0.6), cy + r * Math.sin(t + 0.6)]);
+      if (r > Math.max(w, h)) break;
+    }
+    s += line(pts, '#b03a30', 1.1);
+  } else if (kind === 'sunburst') {
+    const cx = w / 2, cy = h * 1.02;
+    for (let i = 0; i <= 24; i++) {
+      const a = Math.PI + i * Math.PI / 24;
+      s += line([[cx, cy], [cx + Math.max(w, h) * Math.cos(a), cy + Math.max(w, h) * Math.sin(a)]], i % 2 ? '#c9962e' : INK, 0.8);
+    }
+    for (const r of [0.25, 0.45, 0.65, 0.85]) {
+      s += '<path d="M ' + (cx - w * r) + ' ' + cy + ' A ' + (w * r) + ' ' + (w * r) + ' 0 0 1 ' + (cx + w * r) + ' ' + cy + '" fill="none" stroke="' + INK + '" stroke-width="0.8"/>';
+    }
+  } else if (kind === 'marble') {
+    for (let r = 0; r < 7; r++) {
+      const pts = [];
+      for (let x = 0; x <= w; x += 4) pts.push([x, h * (r + 0.6) / 7.4 + Math.sin(x / 17 + r * 1.7) * 2.6 + Math.sin(x / 7 + r) * 1.1]);
+      s += line(pts, r % 3 === 2 ? '#2c4a7c' : INK, 0.65);
+    }
+    s += '<ellipse cx="' + (w * 0.3) + '" cy="' + (h * 0.35) + '" rx="9" ry="5" fill="none" stroke="#2c4a7c" stroke-width="0.7"/>';
+    s += '<ellipse cx="' + (w * 0.72) + '" cy="' + (h * 0.68) + '" rx="12" ry="6" fill="none" stroke="' + INK + '" stroke-width="0.7"/>';
+  } else if (kind === 'tartan') {
+    for (let x = 0; x < w; x += 16) s += '<rect x="' + x + '" y="0" width="7" height="' + h + '" fill="rgba(176,58,48,.34)"/>';
+    for (let y = 0; y < h; y += 16) s += '<rect x="0" y="' + y + '" width="' + w + '" height="7" fill="rgba(61,107,79,.30)"/>';
+    for (let x = 8; x < w; x += 16) s += '<rect x="' + x + '" y="0" width="1.1" height="' + h + '" fill="rgba(201,150,46,.75)"/>';
+    for (let y = 8; y < h; y += 16) s += '<rect x="0" y="' + y + '" width="' + w + '" height="1.1" fill="rgba(201,150,46,.75)"/>';
+  } else if (kind === 'bauhaus') {
+    const cols = ['#b03a30', '#2c4a7c', '#c9962e', '#3d6b4f'];
+    const cell = 22;
+    let n = 0;
+    for (let y = 0; y < h; y += cell) for (let x = 0; x < w; x += cell, n++) {
+      const c = cols[n % 4], t = n % 5;
+      if (t === 0) s += '<circle cx="' + (x + cell / 2) + '" cy="' + (y + cell / 2) + '" r="' + (cell / 2 - 1.5) + '" fill="' + c + '" opacity="0.8"/>';
+      else if (t === 1) s += '<path d="M ' + x + ' ' + (y + cell) + ' A ' + cell + ' ' + cell + ' 0 0 1 ' + (x + cell) + ' ' + y + ' Z" fill="' + c + '" opacity="0.8"/>';
+      else if (t === 2) s += '<polygon points="' + x + ',' + (y + cell) + ' ' + (x + cell / 2) + ',' + y + ' ' + (x + cell) + ',' + (y + cell) + '" fill="' + c + '" opacity="0.8"/>';
+      else if (t === 3) s += '<rect x="' + (x + 3) + '" y="' + (y + 3) + '" width="' + (cell - 6) + '" height="' + (cell - 6) + '" fill="none" stroke="' + c + '" stroke-width="1.6"/>';
+      else s += '<circle cx="' + (x + cell / 2) + '" cy="' + (y + cell / 2) + '" r="' + (cell / 3.4) + '" fill="none" stroke="' + c + '" stroke-width="1.6"/>';
+    }
+  } else if (kind === 'pop') {
+    for (let y = 0; y < h; y += 15) {
+      if ((y / 15) % 2 === 0) s += '<rect x="0" y="' + y + '" width="' + w + '" height="4.5" fill="#2c4a7c" opacity="0.55"/>';
+      else for (let x = 7; x < w; x += 15) s += '<circle cx="' + x + '" cy="' + (y + 7) + '" r="3.4" fill="#b03a30" opacity="0.8"/>';
+    }
+  } else if (kind === 'wave') {
+    for (let r = 0; r < 9; r++) {
+      const pts = [];
+      for (let x = 0; x <= w; x += 4) pts.push([x, h * (r + 0.5) / 9 + Math.sin(x / 13 + r * 0.9) * 3]);
+      s += line(pts, r % 3 === 1 ? '#2c4a7c' : INK, 0.8);
+    }
+  } else if (kind === 'chevron') {
+    for (let y = 0, row = 0; y < h + 10; y += 10, row++) {
+      const pts = [];
+      for (let x = 0; x <= w; x += 12) { pts.push([x, y + (row % 2 ? 0 : 5)]); pts.push([x + 6, y + (row % 2 ? 5 : 0)]); }
+      s += line(pts, row % 3 === 2 ? '#b03a30' : INK, 0.9);
+    }
+  }
+  return s;
+}
+function panelFill(kind) { return kind === 'none' ? '#2e2c28' : '#f7efdb'; }
+
+// ---------- 画面 ----------
+function buildModelCards() {
+  const box = $('modelCards');
+  box.innerHTML = '';
+  for (const key of Object.keys(MODELS)) {
+    const M = MODELS[key];
+    const b = document.createElement('button');
+    b.className = 'modelcard';
+    b.innerHTML = '<div class="svgbox">' + previewSVG({ model: key, focal: 45, pattern: key === 'm' ? 'bauhaus' : (key === 'barnack' ? 'sunburst' : 'none'), thick: 'std' }, true) + '</div>' +
+      '<div class="mname">' + M.name + '</div><div class="mdim">外寸 ' + M.outer.join('×') + 'mm<br>' + (key === 'rollei' ? '実物とほぼ原寸・フード付き' : 'フィルム室共通') + '</div>';
+    b.addEventListener('click', () => { state.model = key; openGen(); });
+    box.appendChild(b);
+  }
+}
+function showScreen(name) {
+  $('screen-home').classList.toggle('hidden', name !== 'home');
+  $('screen-gen').classList.toggle('hidden', name !== 'gen');
+  window.scrollTo(0, 0);
+}
+function openGen() {
+  $('genTitle').textContent = MODELS[state.model].name;
+  $('genLead').textContent = MODELS[state.model].lead;
+  buildOptions();
+  renderGen();
+  showScreen('gen');
+}
+function buildOptions() {
+  const box = $('genOptions');
+  box.innerHTML = '';
+  const groups = [
+    { id: 'model', label: '機種', values: Object.keys(MODELS).map(k => ({ id: k, name: MODELS[k].name })) },
+    { id: 'focal', label: '焦点距離（ピンホール径・f値が連動します）', values: Object.keys(FOCALS).map(k => ({ id: +k, name: k + 'mm', sub: 'Ø' + FOCALS[k].ph + 'mm ・ f/' + FOCALS[k].fnum })) },
+    { id: 'pattern', label: '外装の柄', values: Object.keys(PATTERNS).map(k => ({ id: k, name: PATTERNS[k].name, sub: PATTERNS[k].hint })) },
+    { id: 'thick', label: '紙の厚さ（内寸を補正します）', values: Object.keys(THICKS).map(k => ({ id: k, name: THICKS[k].name })) },
+  ];
+  for (const g of groups) {
+    const lab = document.createElement('div');
+    lab.className = 'optlabel';
+    lab.textContent = g.label;
+    box.appendChild(lab);
+    const row = document.createElement('div');
+    row.className = 'chips';
+    for (const v of g.values) {
+      const b = document.createElement('button');
+      b.className = 'chip' + (state[g.id] === v.id ? ' on' : '');
+      b.innerHTML = v.name + (v.sub ? '<small>' + v.sub + '</small>' : '');
+      b.addEventListener('click', () => { state[g.id] = v.id; if (g.id === 'model') { $('genTitle').textContent = MODELS[state.model].name; $('genLead').textContent = MODELS[state.model].lead; } buildOptions(); renderGen(); });
+      row.appendChild(b);
+    }
+    box.appendChild(row);
+  }
+}
+function fmt(n) { return (Math.round(n * 10) / 10).toString(); }
+function renderGen() {
+  const sp = spec(state);
+  const rows = [
+    ['外寸（幅×高さ×奥行き）', sp.W + ' × ' + sp.H + ' × ' + sp.D + ' mm'],
+    ['内寸（フィルム室が入る空間）', fmt(sp.inner[0]) + ' × ' + fmt(sp.inner[1]) + ' × ' + fmt(sp.inner[2]) + ' mm'],
+    ['前面板・背面板', fmt(sp.pw) + ' × ' + fmt(sp.ph) + ' mm'],
+    ['天板・底板', fmt(sp.pw) + ' × ' + fmt(sp.pd) + ' mm'],
+    ['側板（2枚）', fmt(sp.pd) + ' × ' + fmt(sp.ph) + ' mm'],
+    ['光軸高さ（底から）', sp.M.axisH + ' mm'],
+    ['焦点距離', state.focal + ' mm'],
+    ['鏡胴の帯紙', '169.6 × ' + sp.barrelLen + ' mm（外径54mmの円筒）'],
+    ['ピンホール径', 'Ø ' + sp.F.ph + ' mm'],
+    ['f値', 'f/' + sp.F.fnum],
+    ['35mm判換算', '約 ' + sp.F.eq + ' mm 相当'],
+    ['対角画角', '約 ' + sp.angle.toFixed(0) + '°'],
+    ['マスク窓の補正', '窓の中心を +' + fmt(WIN_OFFSET) + ' mm 上方へ（チェキの画面の寄り補正）'],
+    ['フィルム室の収まり', '幅 +' + fmt(sp.chamberFit.w) + 'mm ／ 高さ +' + fmt(sp.chamberFit.h) + 'mm ／ 奥行き +' + fmt(sp.chamberFit.d) + 'mm の余裕'],
+    [sp.M.realName, sp.M.real.join(' × ') + ' mm'],
+    ['実物との大きさ比べ', '幅 ' + sp.scalePct[0] + '% ／ 高さ ' + sp.scalePct[1] + '% ／ 奥行き ' + sp.scalePct[2] + '%（100%が実物と同じ）'],
+  ];
+  $('specBox').innerHTML = '<table class="spec">' + rows.map(r => '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('') + '</table>';
+  $('previewBox').innerHTML = previewSVG(state, false);
+}
+// 正面プレビュー（SVG）。mini=true でホームのカード用（寸法注記なし）。
+function previewSVG(st, mini) {
+  const sp = spec(st);
+  const W = 340, pad = mini ? 8 : 30;
+  const sc = (W - pad * 2) / sp.pw;
+  const H = sp.ph * sc + (mini ? 16 : 76);
+  const ox = pad, oy = mini ? 8 : 26;
+  const px = v => ox + v * sc;
+  const py = v => oy + (sp.ph - v) * sc; // パネル下端からの高さ → SVG y
+  const pinX = sp.pinXFromPanelLeft, pinY = sp.pinYFromPanelBottom;
+  let s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H.toFixed(0) + '">';
+  s += '<defs><clipPath id="pvclip' + (mini ? 'm' : 'g') + '"><rect x="' + ox + '" y="' + oy + '" width="' + (sp.pw * sc) + '" height="' + (sp.ph * sc) + '"/></clipPath></defs>';
+  s += '<rect x="' + ox + '" y="' + oy + '" width="' + (sp.pw * sc) + '" height="' + (sp.ph * sc) + '" fill="' + panelFill(st.pattern) + '" stroke="#23201b" stroke-width="2"/>';
+  s += '<g clip-path="url(#pvclip' + (mini ? 'm' : 'g') + ')"><g transform="translate(' + ox + ',' + oy + ') scale(' + sc + ')">' + patternArt(st.pattern, sp.pw, sp.ph) + '</g></g>';
+  // 鏡胴（ピンホール）
+  s += '<circle cx="' + px(pinX) + '" cy="' + py(pinY) + '" r="' + (27 * sc) + '" fill="#26241f" stroke="#c9962e" stroke-width="2"/>';
+  s += '<circle cx="' + px(pinX) + '" cy="' + py(pinY) + '" r="' + (19 * sc) + '" fill="#101010"/>';
+  s += '<circle cx="' + px(pinX) + '" cy="' + py(pinY) + '" r="' + Math.max(1.6, 1.2 * sc) + '" fill="#f5eeda"/>';
+  if (sp.M.rollei) {
+    const dy = pinY + 57;
+    s += '<circle cx="' + px(pinX) + '" cy="' + py(dy) + '" r="' + (24 * sc) + '" fill="#26241f" stroke="#c9962e" stroke-width="2"/>';
+    s += '<circle cx="' + px(pinX) + '" cy="' + py(dy) + '" r="' + (19 * sc) + '" fill="#1d2f45"/>';
+    s += '<ellipse cx="' + px(pinX - 6) + '" cy="' + py(dy + 6) + '" rx="' + (6 * sc) + '" ry="' + (4 * sc) + '" fill="#9db8d6" opacity="0.8"/>';
+    // フード
+    s += '<path d="M ' + px(14) + ' ' + py(sp.ph) + ' L ' + px(24) + ' ' + (oy - (mini ? 6 : 14)) + ' L ' + px(sp.pw - 24) + ' ' + (oy - (mini ? 6 : 14)) + ' L ' + px(sp.pw - 14) + ' ' + py(sp.ph) + ' Z" fill="#3a372f" stroke="#23201b" stroke-width="1.6"/>';
+  } else {
+    // ファインダー窓など
+    s += '<rect x="' + px(sp.pw * 0.16) + '" y="' + py(sp.ph - 8) + '" width="' + (17 * sc) + '" height="' + (10 * sc) + '" rx="2" fill="#1d2f45" stroke="#c9962e" stroke-width="1.4"/>';
+    s += '<rect x="' + px(sp.pw * 0.62) + '" y="' + py(sp.ph - 8) + '" width="' + (22 * sc) + '" height="' + (10 * sc) + '" rx="2" fill="#1d2f45" stroke="#c9962e" stroke-width="1.4"/>';
+    s += '<circle cx="' + px(sp.pw * 0.52) + '" cy="' + py(sp.ph - 13) + '" r="' + (2.6 * sc) + '" fill="#b03a30"/>';
+  }
+  if (!mini) {
+    s += '<text x="' + (W / 2) + '" y="' + (H - 40) + '" font-size="13" text-anchor="middle" fill="#5c5546">前面板 ' + fmt(sp.pw) + ' × ' + fmt(sp.ph) + ' mm ／ 光軸は底から ' + sp.M.axisH + 'mm</text>';
+    s += '<text x="' + (W / 2) + '" y="' + (H - 22) + '" font-size="12" text-anchor="middle" fill="#8a8272">焦点距離 ' + st.focal + 'mm ・ f/' + sp.F.fnum + ' ・ 柄：' + PATTERNS[st.pattern].name + '</text>';
+    s += '<text x="' + (W / 2) + '" y="' + (H - 4) + '" font-size="12" text-anchor="middle" fill="#8a8272">' + sp.M.realName + 'と比べて 幅 ' + sp.scalePct[0] + '% ／ 高さ ' + sp.scalePct[1] + '% ／ 奥行き ' + sp.scalePct[2] + '%</text>';
+  }
+  return s + '</svg>';
+}
+
+// =========================================================
+// 印刷
+// =========================================================
+const CUT = '#23201b';
+let uidc = 0;
+// 矩形パーツ1枚分のSVG（原点＝左上、単位mm）。extra は内側に重ねる追加要素。
+function partRect(w, h, opt) {
+  opt = opt || {};
+  const id = 'pc' + (++uidc);
+  const lineCol = opt.line || CUT;
+  let s = '<rect x="0" y="0" width="' + w + '" height="' + h + '" fill="' + (opt.fill || '#fffdf6') + '" stroke="' + lineCol + '" stroke-width="0.55"/>';
+  if (opt.pattern) {
+    s += '<clipPath id="' + id + '"><rect x="0" y="0" width="' + w + '" height="' + h + '"/></clipPath>';
+    s += '<g clip-path="url(#' + id + ')">' + patternArt(opt.pattern, w, h) + '</g>';
+    s += '<rect x="0" y="0" width="' + w + '" height="' + h + '" fill="none" stroke="' + lineCol + '" stroke-width="0.55"/>';
+  }
+  if (opt.extra) s += opt.extra;
+  return s;
+}
+// ブロック: { h, svg } svgは (0,0) 原点でラベル込みの高さ h
+function block(label, dims, w, h, inner) {
+  const lh = 6.5;
+  return {
+    h: lh + h,
+    svg: '<text x="0" y="4.6" font-size="4.4" font-weight="bold" fill="' + CUT + '">' + label + '　' +
+      '<tspan font-size="3.6" font-weight="normal" fill="#55503f">' + dims + '</tspan></text>' +
+      '<g transform="translate(0,' + lh + ')">' + inner + '</g>',
+  };
+}
+function panelBlock(sp, which) {
+  const pat = state.pattern;
+  const fill = panelFill(pat);
+  const gc = pat === 'none' ? '#e8e2cc' : CUT; // 無地（黒）の上では明るい線で描く
+  if (which === 'front') {
+    let extra = '';
+    const cx = sp.pinXFromPanelLeft, cy = sp.ph - sp.pinYFromPanelBottom;
+    extra += '<circle cx="' + cx + '" cy="' + cy + '" r="27" fill="none" stroke="' + gc + '" stroke-width="0.4" stroke-dasharray="2.4 1.8"/>';
+    extra += '<circle cx="' + cx + '" cy="' + cy + '" r="23" fill="none" stroke="' + gc + '" stroke-width="0.5"/>';
+    extra += '<line x1="' + (cx - 30) + '" y1="' + cy + '" x2="' + (cx + 30) + '" y2="' + cy + '" stroke="' + gc + '" stroke-width="0.3"/>';
+    extra += '<line x1="' + cx + '" y1="' + (cy - 30) + '" x2="' + cx + '" y2="' + (cy + 30) + '" stroke="' + gc + '" stroke-width="0.3"/>';
+    if (sp.M.rollei) {
+      const dy = sp.ph - (sp.pinYFromPanelBottom + 57);
+      extra += '<circle cx="' + cx + '" cy="' + dy + '" r="24" fill="none" stroke="' + gc + '" stroke-width="0.4" stroke-dasharray="2.4 1.8"/>';
+      extra += '<text x="' + cx + '" y="' + (dy + 1.2) + '" font-size="3.4" text-anchor="middle" fill="' + gc + '">ダミーレンズ</text>';
+    }
+    extra += '<text x="' + cx + '" y="' + (cy + 35) + '" font-size="3.4" text-anchor="middle" fill="' + gc + '">鏡胴の位置（Ø46を切り抜く）</text>';
+    return block('前面板', fmt(sp.pw) + ' × ' + fmt(sp.ph) + ' mm', sp.pw, sp.ph,
+      partRect(sp.pw, sp.ph, { pattern: pat === 'none' ? null : pat, fill, extra, line: gc }));
+  }
+  if (which === 'back') {
+    return block('背面板（背面扉）', fmt(sp.pw) + ' × ' + fmt(sp.ph) + ' mm', sp.pw, sp.ph,
+      partRect(sp.pw, sp.ph, { pattern: pat === 'none' ? null : pat, fill, line: gc }));
+  }
+  if (which === 'top') {
+    const slot = '<rect x="' + ((sp.pw - 90) / 2) + '" y="' + ((sp.pd - 8) / 2) + '" width="90" height="8" fill="none" stroke="' + gc + '" stroke-width="0.4" stroke-dasharray="2.4 1.8"/>' +
+      '<text x="' + (sp.pw / 2) + '" y="' + ((sp.pd - 8) / 2 - 2) + '" font-size="3.4" text-anchor="middle" fill="' + gc + '">フィルム排出口の目安（排出ユニットに合わせて開ける）</text>';
+    return block('天板', fmt(sp.pw) + ' × ' + fmt(sp.pd) + ' mm', sp.pw, sp.pd,
+      partRect(sp.pw, sp.pd, { pattern: pat === 'none' ? null : pat, fill, extra: slot, line: gc }));
+  }
+  if (which === 'bottom') {
+    return block('底板', fmt(sp.pw) + ' × ' + fmt(sp.pd) + ' mm', sp.pw, sp.pd,
+      partRect(sp.pw, sp.pd, { pattern: pat === 'none' ? null : pat, fill, line: gc }));
+  }
+  // side ×2 横並び
+  const one = partRect(sp.pd, sp.ph, { pattern: pat === 'none' ? null : pat, fill, line: gc });
+  const inner = one + '<g transform="translate(' + (sp.pd + 10) + ',0)">' + one + '</g>';
+  return block('側板（2枚）', fmt(sp.pd) + ' × ' + fmt(sp.ph) + ' mm', sp.pd * 2 + 10, sp.ph, inner);
+}
+function bandBlock(sp) {
+  const w = 169.6, h = sp.barrelLen;
+  const inner = '<rect x="0" y="0" width="' + w + '" height="' + h + '" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/>' +
+    '<rect x="' + (w - 12) + '" y="0" width="12" height="' + h + '" fill="#e9e2cc" stroke="' + CUT + '" stroke-width="0.35"/>' +
+    '<text x="' + (w - 6) + '" y="' + (h / 2 + 1.2) + '" font-size="3.2" text-anchor="middle" fill="' + CUT + '">のりしろ</text>' +
+    '<text x="4" y="' + (h / 2 + 1.2) + '" font-size="3.4" fill="' + CUT + '">円筒に巻く（外径54mm）</text>';
+  return block('鏡胴の帯紙', '169.6 × ' + sp.barrelLen + ' mm（焦点距離 ' + state.focal + 'mm用）', w, h, inner);
+}
+function smallPartsBlock(sp) {
+  let inner = '';
+  // 先端キャップ Ø54 ×2
+  for (const dx of [0, 62]) {
+    inner += '<g transform="translate(' + (27 + dx) + ',27)"><circle r="27" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/>' +
+      '<circle r="10" fill="none" stroke="' + CUT + '" stroke-width="0.4" stroke-dasharray="2 1.6"/>' +
+      '<line x1="-13" y1="0" x2="13" y2="0" stroke="' + CUT + '" stroke-width="0.3"/><line x1="0" y1="-13" x2="0" y2="13" stroke="' + CUT + '" stroke-width="0.3"/></g>';
+  }
+  inner += '<text x="0" y="60" font-size="3.4" fill="' + CUT + '">先端キャップ Ø54（2枚貼り・中央にピンホール板を貼る）</text>';
+  // ND枠とシャッター板
+  inner += '<g transform="translate(140,27)"><circle r="15" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/><circle r="12" fill="none" stroke="' + CUT + '" stroke-width="0.5"/></g>';
+  inner += '<text x="122" y="60" font-size="3.4" fill="' + CUT + '">NDフィルター枠 Ø30</text>';
+  const sy = 70;
+  inner += '<g transform="translate(0,' + sy + ')"><rect x="0" y="0" width="50" height="36" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/>' +
+    '<circle cx="14" cy="18" r="6" fill="none" stroke="' + CUT + '" stroke-width="0.5"/>' +
+    '<rect x="62" y="0" width="50" height="6" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.5"/>' +
+    '<rect x="62" y="12" width="50" height="6" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.5"/>' +
+    '<text x="0" y="44" font-size="3.4" fill="' + CUT + '">シャッター板 50×36（穴Ø12）／ガイド帯 50×6 ×2</text></g>';
+  return { h: 6.5 + 122, svg: '<text x="0" y="4.6" font-size="4.4" font-weight="bold" fill="' + CUT + '">鏡胴まわりの小物</text><g transform="translate(0,6.5)">' + inner + '</g>' };
+}
+function maskBlock(sp) {
+  const C = CHAMBER;
+  const winX = (C.maskW - C.winW) / 2;
+  const winY = (C.maskH - C.winH) / 2 - WIN_OFFSET; // 上方へ7mm（SVGは上が小さい）
+  let inner = '<defs><pattern id="mhatch2" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3.2" height="3.2" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="3.2" stroke="' + CUT + '" stroke-width="0.55"/></pattern></defs>';
+  inner += '<rect x="0" y="0" width="' + C.maskW + '" height="' + C.maskH + '" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/>';
+  inner += '<rect x="' + winX + '" y="' + winY + '" width="' + C.winW + '" height="' + C.winH + '" fill="url(#mhatch2)" stroke="' + CUT + '" stroke-width="0.6"/>';
+  const axisY = winY + C.winH / 2;
+  inner += '<line x1="-6" y1="' + axisY + '" x2="' + (C.maskW + 6) + '" y2="' + axisY + '" stroke="#b03a30" stroke-width="0.4" stroke-dasharray="3 2"/>';
+  inner += '<text x="' + (C.maskW + 8) + '" y="' + (axisY + 1) + '" font-size="3.4" fill="#b03a30">光軸</text>';
+  inner += '<text x="0" y="' + (C.maskH + 5) + '" font-size="3.4" fill="' + CUT + '">斜線の窓（61×45）を切り抜く。窓の中心は板の中心より ' + fmt(WIN_OFFSET) + 'mm 上（チェキの画面の寄り補正）。</text>';
+  const b = block('マスク板', C.maskW + ' × ' + C.maskH + ' mm', C.maskW, C.maskH, inner);
+  b.h += 6;
+  return b;
+}
+function wallsBlock(sp) {
+  const C = CHAMBER;
+  const one = '<rect x="0" y="0" width="' + C.wallD + '" height="' + C.maskH + '" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/>';
+  const inner = one + '<g transform="translate(' + (C.wallD + 10) + ',0)">' + one + '</g>' +
+    '<g transform="translate(90,0)"><rect x="0" y="0" width="' + C.floorL + '" height="' + C.wallD + '" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/>' +
+    '<g transform="translate(0,' + (C.wallD + 8) + ')"><rect x="0" y="0" width="' + C.floorL + '" height="' + C.wallD + '" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/></g></g>';
+  return block('フィルム室の壁（左右）・床・天井', '壁 ' + C.wallD + '×' + C.maskH + ' mm ×2 ／ 床・天井 ' + C.wallD + '×' + C.floorL + ' mm ×2', 190, C.maskH, inner);
+}
+function hoodBlocks(sp) {
+  // ローライフレックス型のピントフード（台形4枚）
+  const w1 = Math.round(sp.pw - 6), w2 = Math.round(sp.pd - 6), hh = 40;
+  const trap = w => '<polygon points="10,' + hh + ' 0,0 ' + w + ',0 ' + (w - 10) + ',' + hh + '" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/>';
+  const t1 = trap(w1), t2 = trap(w2);
+  const inner = '<g transform="translate(0,0)">' + t1 + '</g><g transform="translate(' + (w1 + 8) + ',0)">' + t2 + '</g>' +
+    '<g transform="translate(0,50)">' + t1 + '</g><g transform="translate(' + (w1 + 8) + ',50)">' + t2 + '</g>';
+  return block('ピントフードの側面（台形・4枚）', '前後用 ' + w1 + '×40 ／ 左右用 ' + w2 + '×40', 190, 90, inner);
+}
+function stackSections(blocks, maxH) {
+  const secs = [];
+  let cur = [], curH = 0;
+  for (const b of blocks) {
+    const add = (cur.length ? 7 : 0) + b.h;
+    if (cur.length && curH + add > maxH) { secs.push(cur); cur = []; curH = 0; }
+    cur.push(b); curH += (cur.length > 1 ? 7 : 0) + b.h;
+  }
+  if (cur.length) secs.push(cur);
+  return secs;
+}
+function sectionSVG(blocks) {
+  const totalH = blocks.reduce((a, b) => a + b.h, 0) + (blocks.length - 1) * 7;
+  let y = 0, body = '';
+  for (const b of blocks) { body += '<g transform="translate(0,' + y.toFixed(1) + ')">' + b.svg + '</g>'; y += b.h + 7; }
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="190mm" viewBox="0 0 190 ' + totalH.toFixed(1) + '">' + body + '</svg>';
+}
+
+function dataSectionHTML(sp) {
+  const rows = [
+    ['外寸（幅×高さ×奥行き）', sp.W + ' × ' + sp.H + ' × ' + sp.D + ' mm'],
+    ['内寸', fmt(sp.inner[0]) + ' × ' + fmt(sp.inner[1]) + ' × ' + fmt(sp.inner[2]) + ' mm'],
+    ['前面板・背面板', fmt(sp.pw) + ' × ' + fmt(sp.ph) + ' mm'],
+    ['天板・底板', fmt(sp.pw) + ' × ' + fmt(sp.pd) + ' mm'],
+    ['側板（2枚）', fmt(sp.pd) + ' × ' + fmt(sp.ph) + ' mm'],
+    ['光軸高さ（外側の底から）', sp.M.axisH + ' mm'],
+    ['焦点距離 ／ 鏡胴の帯紙', state.focal + ' mm ／ 169.6 × ' + sp.barrelLen + ' mm'],
+    ['ピンホール径 ／ f値', 'Ø ' + sp.F.ph + ' mm ／ f/' + sp.F.fnum],
+    ['35mm判換算 ／ 対角画角', '約 ' + sp.F.eq + ' mm ／ 約 ' + sp.angle.toFixed(0) + '°'],
+    ['フィルム', 'チェキmini シート86×54mm、有効画面62×46mm、ISO800'],
+    ['フィルム面の位置', 'ボディ前面から ' + FILM_PLANE + ' mm'],
+    ['マスク窓の補正', '窓の中心は板の中心より +' + fmt(WIN_OFFSET) + ' mm 上（画像中心はパック下端から36mm）'],
+    [sp.M.realName, '約 ' + sp.M.real.join(' × ') + ' mm'],
+    ['実物との大きさ比べ', '幅 ' + sp.scalePct[0] + '% ／ 高さ ' + sp.scalePct[1] + '% ／ 奥行き ' + sp.scalePct[2] + '%（100%が実物と同じ大きさ）'],
+  ];
+  let h = '<h3>設計データ</h3><table>' + rows.map(r => '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('') + '</table>';
+  h += '<h3>露出の目安（ISO800、f/' + sp.F.fnum + ' 前後）</h3><table><tr><th>場面</th><th>NDなし</th><th>ND8装着時</th></tr>' +
+    EXPOSURE.map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>').join('') + '</table>';
+  h += '<p>屋外ではND8フィルターで露光時間を延ばすのがおすすめです（短すぎる露光は手ぶれとシャッターの開閉ムラの影響を受けます）。シャッターは手動のスライド板式です。時間を計って板をスライドさせてください。</p>';
+  if (sp.M.rollei) {
+    h += '<p>大きさについて：この設計は実物のローライフレックス3.5F（約109×147×105mm）と、幅・高さ・奥行きのすべてがほぼ原寸（約100%）です。フィルム室はボディ前方の低い位置に収め、後方の空間は予備のフィルムパック入れとして使えます。</p>';
+  } else {
+    h += '<p>大きさについて：幅と高さは実物とほぼ同じですが、奥行きはチェキminiのフィルム室と排出ユニットを収めるために実物より大きくなっています（実物のフィルムは薄いため、本物のボディはもっと薄くできています）。</p>';
+  }
+  h += '<div class="pwarn"><b>安全注意：</b>ジャンクチェキの分解時は、フラッシュ用コンデンサに数百ボルトの残留電荷が残っている危険があります。電池を外し、絶縁柄のドライバーで端子間を短絡して放電し、残留電荷がゼロであることを確認してから作業してください。感電のおそれがあるので、濡れた手で触らないでください。</div>';
+  return h;
+}
+function stepsSectionHTML(sp) {
+  const steps = [
+    '型紙を切り抜き、ボール紙（' + THICKS[state.thick].name + '）に貼って、各パーツを切り出します。角は45°コーナー折り（マイター）で合わせる前提の寸法です。',
+    'ボディ内側になる面を、つや消し黒の紙（黒画用紙・フロッキー紙）で覆い、内部を完全に黒くします。',
+    '前面板の実線の円（Ø46）を切り抜き、天板の排出口は、移植する排出ユニットの出口に合わせて開けます。',
+    'フィルム室を作ります。マスク板の窓（斜線部分）を切り抜き、左右の壁・床・天井を箱状に組みます。窓の中心（光軸の赤い点線）が、ボディの光軸（底から ' + sp.M.axisH + 'mm）と合う位置に取り付けてください。',
+    'ジャンクチェキから取り出したフィルム室・排出ユニットを組み込みます（安全注意を参照）。フィルムパックがマスク板の内側に密着するように調整します。',
+    'ボディを組み立てます。背面扉（背面板）は、迷路構造の重なり＋1mm厚の黒スポンジで密閉してください。',
+    '鏡胴を作ります。帯紙（169.6 × ' + sp.barrelLen + 'mm）を円筒に巻いて貼り、先端キャップ（2枚貼り）を付けます。内側は黒く塗ります。',
+    'ピンホール板を作ります（下の注意参照）。完成したピンホール板をキャップ中央に貼り、鏡胴を前面板に取り付けます。NDフィルター枠は前面（直径約30mm）に付けます。',
+    'シャッター板を鏡胴の前（または付け根）に、ガイド帯ではさんでスライドできるように付けます。',
+    'フィルムの装填は暗袋（ダークバッグ）の中で行います。装填したら、まず空打ちを1回してダークスライドを排出してから撮影します。',
+    '撮影は三脚に固定し、露出の目安表を見ながらシャッター板をスライドさせます。現像は排出後、数分待ちます。',
+  ];
+  let h = '<h3>作り方</h3><ol>' + steps.map(t => '<li>' + t + '</li>').join('') + '</ol>';
+  h += '<h3>構造のメモ</h3><ul>' +
+    '<li>主素材はボール紙（チップボード）の2枚貼り。角部は45°コーナー折りで合わせると、隙間なく組めます。</li>' +
+    '<li>内部は完全黒化（黒画用紙・フロッキー紙・つや消し黒の塗装）。内面の反射はフレアのもとになります。</li>' +
+    '<li>背面扉は迷路構造（段差の重なり）＋1mm厚の黒スポンジで密閉し、光漏れを防ぎます。</li>' +
+    '<li>フィルム室のマスク窓は、チェキの画面が上に約7mm寄っている分を補正済みです（窓の中心が板の中心より上）。</li>' +
+    (sp.M.rollei ? '<li>ピントフードは取り外し式にすると、フィルムの排出と装填がしやすくなります。上のダミーレンズは飾りです。</li>' : '') +
+    '</ul>';
+  h += '<h3>ピンホール製作の注意</h3><ul>' +
+    '<li>ピンホールはアルミ缶の板に開けます。目標の径は Ø' + sp.F.ph + 'mm（焦点距離 ' + state.focal + 'mm の場合）。針やドリルで開け、バリをていねいに取ってから黒く塗装します。</li>' +
+    '<li>完成した穴の径は、拡大撮影（スマホのマクロなど）で実測してください。径が2割ずれると、露出が約0.6段ずれてしまいます。</li>' +
+    '<li>穴のふちが厚いとケラレの原因になります。板は薄いものを使い、穴の周囲をすり鉢状に薄くすると理想的です。</li></ul>';
+  return h;
+}
+function buildPrint() {
+  const sp = spec(state);
+  $('pTitle').textContent = 'ペーパーカメラ工房 型紙 ― ' + sp.M.name;
+  $('pSub').textContent = '焦点距離 ' + state.focal + 'mm ／ ピンホール Ø' + sp.F.ph + 'mm ／ f/' + sp.F.fnum + ' ／ 柄：' + PATTERNS[state.pattern].name + ' ／ 紙：' + THICKS[state.thick].name;
+  const blocks = [
+    panelBlock(sp, 'front'),
+    panelBlock(sp, 'back'),
+    panelBlock(sp, 'top'),
+    panelBlock(sp, 'bottom'),
+    panelBlock(sp, 'side'),
+    bandBlock(sp),
+    smallPartsBlock(sp),
+  ];
+  if (sp.M.rollei) blocks.push(hoodBlocks(sp));
+  blocks.push(maskBlock(sp), wallsBlock(sp));
+  const secs = stackSections(blocks, 218);
+  let html = '<div class="psec first">' + dataSectionHTML(sp) + '</div>';
+  html += '<div class="psec">' + stepsSectionHTML(sp) + '</div>';
+  secs.forEach((secBlocks, i) => {
+    html += '<div class="psec"><h3>型紙 ' + (i + 1) + ' ／ ' + secs.length + '</h3><div class="pfig">' + sectionSVG(secBlocks) + '</div>' +
+      '<p class="pfoot">実線が切り線です。寸法はすべてmm。印刷の縮みは1ページ目の5cm線でご確認ください。</p></div>';
+  });
+  $('pSections').innerHTML = html;
+}
+
+// ---------- 初期化 ----------
+function drawLogo() {
+  let s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 190">';
+  s += '<rect x="45" y="38" width="250" height="118" rx="10" fill="#2e2c28" stroke="#c9962e" stroke-width="2.5"/>';
+  s += '<g transform="translate(45,38)">' + patternArt('bauhaus', 250, 118) + '</g>';
+  s += '<rect x="45" y="38" width="250" height="118" rx="10" fill="none" stroke="#c9962e" stroke-width="2.5"/>';
+  s += '<circle cx="170" cy="97" r="40" fill="#26241f" stroke="#c9962e" stroke-width="3"/>';
+  s += '<circle cx="170" cy="97" r="27" fill="#101010"/>';
+  s += '<circle cx="170" cy="97" r="3" fill="#f5eeda"/>';
+  s += '<rect x="70" y="52" width="34" height="18" rx="3" fill="#1d2f45" stroke="#c9962e" stroke-width="1.6"/>';
+  s += '<rect x="225" y="52" width="44" height="18" rx="3" fill="#1d2f45" stroke="#c9962e" stroke-width="1.6"/>';
+  s += '</svg>';
+  $('logoSvg').innerHTML = s;
+}
+document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => showScreen('home')));
+$('printBtn').addEventListener('click', () => { buildPrint(); window.print(); });
+buildModelCards();
+drawLogo();
+</script>
+</body>
+</html>
