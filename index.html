@@ -156,6 +156,7 @@
     <div class="card">
       <p class="lead">作りたいカメラの形を選んでください。機種と焦点距離を選ぶと、型紙の寸法・ピンホール径・f値・露出の目安がすべて連動して変わります。</p>
       <p class="lead">フィルムはチェキmini（ISO800）。マスク窓は、チェキの画面が上に寄っている分（7mm）を自動で補正して型紙に反映します。</p>
+      <p class="lead">ポラロイド600フィルム版（ライカ型・ローライフレックス型）も選べます。フィルム室はジャンクの Polaroid 636 などから移植し、排出はパック内蔵の電池で動きます。</p>
     </div>
     <div class="modelcards" id="modelCards"></div>
     <div class="card">
@@ -217,6 +218,8 @@ const MODELS = {
     outer: [138, 82, 42],           // 幅×高さ×奥行き mm
     axisH: 41,                      // 外側底面からの光軸高さ mm（正本）
     rollei: false,
+    film: 'instax',
+    card: 'bauhaus',
     real: [138, 77, 33.5],
     realName: '実物 ライカM3',
   },
@@ -226,6 +229,8 @@ const MODELS = {
     outer: [134, 78, 42],
     axisH: 41,
     rollei: false,
+    film: 'instax',
+    card: 'sunburst',
     real: [133, 77, 37],
     realName: '実物 ライカIII系',
   },
@@ -235,6 +240,30 @@ const MODELS = {
     outer: [109, 147, 105],
     axisH: 61,                      // この設計での光軸高さ（外側底面から）
     rollei: true,
+    film: 'instax',
+    card: 'none',
+    real: [109, 147, 105],
+    realName: '実物 ローライフレックス3.5F',
+  },
+  m600: {
+    name: 'ライカ型（ポラロイド600）',
+    lead: 'ポラロイド600フィルム版のライカ型。ジャンクの Polaroid 636 Closeup などのフィルム室・排出ユニットを移植します。外寸 146×114×50mm。600フィルムは大きいため、実物のライカより大きなボディになります。',
+    outer: [146, 114, 50],
+    axisH: 56,
+    rollei: false,
+    film: 'pola',
+    card: 'bauhaus',
+    real: [138, 77, 33.5],
+    realName: '実物 ライカM3',
+  },
+  rollei600: {
+    name: 'ローライフレックス型（ポラロイド600）',
+    lead: 'ポラロイド600フィルム版の二眼レフ風ボディ。上のレンズはダミー、下がピンホール。ピントフード付き。600フィルム室を収めるため、実物3.5Fより幅と高さが大きくなります（理由は設計データに明記）。',
+    outer: [136, 168, 80],
+    axisH: 56,
+    rollei: true,
+    film: 'pola',
+    card: 'none',
     real: [109, 147, 105],
     realName: '実物 ローライフレックス3.5F',
   },
@@ -281,30 +310,98 @@ const CHAMBER = {
 // マスク窓中心の、マスク板中心からの上方オフセット（= 4 + 36 − 33 = 7mm）
 const WIN_OFFSET = CHAMBER.sheetBottomMargin + CHAMBER.imgCenterFromSheetBottom - CHAMBER.maskH / 2;
 
+// ---------- フィルム別の設計データ ----------
+const FILMS = {
+  instax: {
+    chamber: CHAMBER,
+    winOffset: WIN_OFFSET,
+    iso: 800,
+    plane: FILM_PLANE,
+    camName: 'ジャンクチェキ',
+    filmLabel: 'チェキmini シート86×54mm、有効画面62×46mm、ISO800',
+    focals: null, // FOCALS（正本）を使う
+  },
+  pola: {
+    // ポラロイド600：カートリッジ公称寸法＋余裕で設計。実寸は636実機で実測確認。
+    chamber: {
+      maskW: 118, maskH: 99,       // マスク板全体（カートリッジ 107×88 ＋余裕）
+      winW: 78, winH: 76,          // マスク窓（画面 79×77 の内側）
+      wallD: 24,                   // 壁の奥行き（カートリッジ厚 約18mm ＋余裕）
+      floorL: 114,
+      sheetW: 107, sheetH: 88,     // ポラロイド600シート
+      imgW: 79, imgH: 77,          // 画面
+    },
+    winOffset: 0,                  // 窓は中央。正確な位置は実測で確認
+    iso: 640,
+    plane: 30,                     // フィルム面はボディ前面から30mm
+    camName: 'Polaroid 636（ジャンク）',
+    filmLabel: 'ポラロイド600 シート107×88mm、画面79×77mm、ISO640',
+    focals: 'pola',
+  },
+};
+// ポラロイド600の焦点距離：標準式 d＝1.9√(fλ)、λ＝550nm で計算した値
+function polaFocal(f) {
+  const d = 1.9 * Math.sqrt(f * 0.00055);
+  return {
+    ph: Math.round(d * 100) / 100,
+    fnum: Math.round(f / d),
+    eq: Math.round(43.3 / Math.hypot(79, 77) * f),
+  };
+}
+const FOCALS_P = { 50: polaFocal(50), 60: polaFocal(60), 70: polaFocal(70), 80: polaFocal(80) };
+function focalsFor(st) { return MODELS[st.model].film === 'pola' ? FOCALS_P : FOCALS; }
+function focalOf(st) { return MODELS[st.model].film === 'pola' ? st.focalP : st.focal; }
+
+// ---------- 露出の目安（ポラロイド600・ISO640） ----------
+// 晴天順光の露光を EV の基本式 t＝(N/16)²÷ISO から出し、場面ごとの倍率を掛ける。
+const SCENES = [
+  ['快晴・順光', 1], ['晴れ', 2], ['薄曇り', 4], ['曇り・日陰', 8],
+  ['日陰・夕方', 16], ['明るい室内', 30], ['暗い室内', 120],
+];
+const NICE_T = [0.1, 0.13, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.3, 1.6, 2, 2.5, 3, 4, 5, 6, 8, 10, 13, 16, 20, 25, 30, 40, 50, 60, 80, 100, 125, 160, 200, 250, 320, 400, 500];
+function niceTime(t) {
+  let best = NICE_T[0];
+  for (const v of NICE_T) if (Math.abs(Math.log(v / t)) < Math.abs(Math.log(best / t))) best = v;
+  return best;
+}
+function fmtTime(t) {
+  const v = niceTime(t);
+  if (v < 60) return '約' + v + '秒';
+  return '約' + (Math.round(v / 6) / 10) + '分';
+}
+function exposurePola(fnum) {
+  const base = (fnum / 16) * (fnum / 16) / 640;
+  return SCENES.map(([name, m]) => [name, fmtTime(base * m), fmtTime(base * m * 8)]);
+}
+
 // ---------- 状態 ----------
-const state = { model: 'm', focal: 45, pattern: 'none', thick: 'std' };
+const state = { model: 'm', focal: 45, focalP: 60, pattern: 'none', thick: 'std' };
 
 // ---------- 寸法計算 ----------
 // パネル寸法 = 外寸 − 2×（紙1枚の厚さ）。45°コーナー折り（マイター）前提の正本寸法。
 function spec(st) {
   const M = MODELS[st.model];
+  const FD = FILMS[M.film];
+  const C = FD.chamber;
+  const focal = focalOf(st);
   const s = THICKS[st.thick].s;
   const wall = s * THICKS[st.thick].layers;
   const [W, H, D] = M.outer;
   const pw = W - 2 * s, ph = H - 2 * s, pd = D - 2 * s;
   const inner = [W - 2 * wall, H - 2 * wall, D - 2 * wall];
-  const F = FOCALS[st.focal];
-  const diag = Math.hypot(CHAMBER.imgW, CHAMBER.imgH);
-  const angle = 2 * Math.atan(diag / (2 * st.focal)) * 180 / Math.PI;
+  const F = focalsFor(st)[focal];
+  const diag = Math.hypot(C.imgW, C.imgH);
+  const angle = 2 * Math.atan(diag / (2 * focal)) * 180 / Math.PI;
   return {
-    M, s, wall, W, H, D, pw, ph, pd, inner, F,
-    barrelLen: st.focal - FILM_PLANE,
+    M, s, wall, W, H, D, pw, ph, pd, inner, F, focal, film: FD, C,
+    barrelLen: focal - FD.plane,
     angle,
+    winOffset: FD.winOffset,
     // フィルム室が内寸に収まるか
     chamberFit: {
-      w: inner[0] - CHAMBER.maskW,
-      h: inner[1] - CHAMBER.maskH,
-      d: inner[2] - (CHAMBER.wallD + wall),
+      w: inner[0] - C.maskW,
+      h: inner[1] - C.maskH,
+      d: inner[2] - (C.wallD + wall),
     },
     // 前面板でのピンホール中心（前面板の下端から）
     pinYFromPanelBottom: M.axisH - s,
@@ -415,8 +512,8 @@ function buildModelCards() {
     const M = MODELS[key];
     const b = document.createElement('button');
     b.className = 'modelcard';
-    b.innerHTML = '<div class="svgbox">' + previewSVG({ model: key, focal: 45, pattern: key === 'm' ? 'bauhaus' : (key === 'barnack' ? 'sunburst' : 'none'), thick: 'std' }, true) + '</div>' +
-      '<div class="mname">' + M.name + '</div><div class="mdim">外寸 ' + M.outer.join('×') + 'mm<br>' + (key === 'rollei' ? '実物とほぼ原寸・フード付き' : 'フィルム室共通') + '</div>';
+    b.innerHTML = '<div class="svgbox">' + previewSVG({ model: key, focal: 45, focalP: 60, pattern: M.card, thick: 'std' }, true) + '</div>' +
+      '<div class="mname">' + M.name + '</div><div class="mdim">外寸 ' + M.outer.join('×') + 'mm<br>' + (M.film === 'pola' ? 'ポラロイド600フィルム' : (key === 'rollei' ? '実物とほぼ原寸・フード付き' : 'チェキminiフィルム')) + '</div>';
     b.addEventListener('click', () => { state.model = key; openGen(); });
     box.appendChild(b);
   }
@@ -438,7 +535,7 @@ function buildOptions() {
   box.innerHTML = '';
   const groups = [
     { id: 'model', label: '機種', values: Object.keys(MODELS).map(k => ({ id: k, name: MODELS[k].name })) },
-    { id: 'focal', label: '焦点距離（ピンホール径・f値が連動します）', values: Object.keys(FOCALS).map(k => ({ id: +k, name: k + 'mm', sub: 'Ø' + FOCALS[k].ph + 'mm ・ f/' + FOCALS[k].fnum })) },
+    { id: MODELS[state.model].film === 'pola' ? 'focalP' : 'focal', label: '焦点距離（ピンホール径・f値が連動します）', values: Object.keys(focalsFor(state)).map(k => ({ id: +k, name: k + 'mm', sub: 'Ø' + focalsFor(state)[k].ph + 'mm ・ f/' + focalsFor(state)[k].fnum })) },
     { id: 'pattern', label: '外装の柄', values: Object.keys(PATTERNS).map(k => ({ id: k, name: PATTERNS[k].name, sub: PATTERNS[k].hint })) },
     { id: 'thick', label: '紙の厚さ（内寸を補正します）', values: Object.keys(THICKS).map(k => ({ id: k, name: THICKS[k].name })) },
   ];
@@ -469,17 +566,22 @@ function renderGen() {
     ['天板・底板', fmt(sp.pw) + ' × ' + fmt(sp.pd) + ' mm'],
     ['側板（2枚）', fmt(sp.pd) + ' × ' + fmt(sp.ph) + ' mm'],
     ['光軸高さ（底から）', sp.M.axisH + ' mm'],
-    ['焦点距離', state.focal + ' mm'],
+    ['フィルム', sp.film.filmLabel],
+    ['焦点距離', sp.focal + ' mm'],
     ['鏡胴の帯紙', '169.6 × ' + sp.barrelLen + ' mm（外径54mmの円筒）'],
     ['ピンホール径', 'Ø ' + sp.F.ph + ' mm'],
     ['f値', 'f/' + sp.F.fnum],
     ['35mm判換算', '約 ' + sp.F.eq + ' mm 相当'],
     ['対角画角', '約 ' + sp.angle.toFixed(0) + '°'],
-    ['マスク窓の補正', '窓の中心を +' + fmt(WIN_OFFSET) + ' mm 上方へ（チェキの画面の寄り補正）'],
+    ['マスク窓の補正', sp.M.film === 'pola' ? '窓は中央（正確な位置は実測で確認）' : '窓の中心を +' + fmt(sp.winOffset) + ' mm 上方へ（チェキの画面の寄り補正）'],
     ['フィルム室の収まり', '幅 +' + fmt(sp.chamberFit.w) + 'mm ／ 高さ +' + fmt(sp.chamberFit.h) + 'mm ／ 奥行き +' + fmt(sp.chamberFit.d) + 'mm の余裕'],
     [sp.M.realName, sp.M.real.join(' × ') + ' mm'],
     ['実物との大きさ比べ', '幅 ' + sp.scalePct[0] + '% ／ 高さ ' + sp.scalePct[1] + '% ／ 奥行き ' + sp.scalePct[2] + '%（100%が実物と同じ）'],
   ];
+  if (sp.M.film === 'pola') {
+    rows.push(['電源', 'フィルムパックに電池が内蔵され、排出モーターはパックの電池で動きます（別電源は不要）']);
+    rows.push(['実測で確認', 'フィルム室ハウジングの内寸とマスク窓の正確な位置は、Polaroid 636 実機のフィルム室ユニットを実測して確認してください']);
+  }
   $('specBox').innerHTML = '<table class="spec">' + rows.map(r => '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('') + '</table>';
   $('previewBox').innerHTML = previewSVG(state, false);
 }
@@ -516,7 +618,7 @@ function previewSVG(st, mini) {
   }
   if (!mini) {
     s += '<text x="' + (W / 2) + '" y="' + (H - 40) + '" font-size="13" text-anchor="middle" fill="#5c5546">前面板 ' + fmt(sp.pw) + ' × ' + fmt(sp.ph) + ' mm ／ 光軸は底から ' + sp.M.axisH + 'mm</text>';
-    s += '<text x="' + (W / 2) + '" y="' + (H - 22) + '" font-size="12" text-anchor="middle" fill="#8a8272">焦点距離 ' + st.focal + 'mm ・ f/' + sp.F.fnum + ' ・ 柄：' + PATTERNS[st.pattern].name + '</text>';
+    s += '<text x="' + (W / 2) + '" y="' + (H - 22) + '" font-size="12" text-anchor="middle" fill="#8a8272">焦点距離 ' + sp.focal + 'mm ・ f/' + sp.F.fnum + ' ・ 柄：' + PATTERNS[st.pattern].name + '</text>';
     s += '<text x="' + (W / 2) + '" y="' + (H - 4) + '" font-size="12" text-anchor="middle" fill="#8a8272">' + sp.M.realName + 'と比べて 幅 ' + sp.scalePct[0] + '% ／ 高さ ' + sp.scalePct[1] + '% ／ 奥行き ' + sp.scalePct[2] + '%</text>';
   }
   return s + '</svg>';
@@ -596,7 +698,7 @@ function bandBlock(sp) {
     '<rect x="' + (w - 12) + '" y="0" width="12" height="' + h + '" fill="#e9e2cc" stroke="' + CUT + '" stroke-width="0.35"/>' +
     '<text x="' + (w - 6) + '" y="' + (h / 2 + 1.2) + '" font-size="3.2" text-anchor="middle" fill="' + CUT + '">のりしろ</text>' +
     '<text x="4" y="' + (h / 2 + 1.2) + '" font-size="3.4" fill="' + CUT + '">円筒に巻く（外径54mm）</text>';
-  return block('鏡胴の帯紙', '169.6 × ' + sp.barrelLen + ' mm（焦点距離 ' + state.focal + 'mm用）', w, h, inner);
+  return block('鏡胴の帯紙', '169.6 × ' + sp.barrelLen + ' mm（焦点距離 ' + sp.focal + 'mm用）', w, h, inner);
 }
 function smallPartsBlock(sp) {
   let inner = '';
@@ -619,36 +721,49 @@ function smallPartsBlock(sp) {
   return { h: 6.5 + 122, svg: '<text x="0" y="4.6" font-size="4.4" font-weight="bold" fill="' + CUT + '">鏡胴まわりの小物</text><g transform="translate(0,6.5)">' + inner + '</g>' };
 }
 function maskBlock(sp) {
-  const C = CHAMBER;
+  const C = sp.C;
   const winX = (C.maskW - C.winW) / 2;
-  const winY = (C.maskH - C.winH) / 2 - WIN_OFFSET; // 上方へ7mm（SVGは上が小さい）
+  const winY = (C.maskH - C.winH) / 2 - sp.winOffset; // チェキ版は上方へ7mm（SVGは上が小さい）
   let inner = '<defs><pattern id="mhatch2" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3.2" height="3.2" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="3.2" stroke="' + CUT + '" stroke-width="0.55"/></pattern></defs>';
   inner += '<rect x="0" y="0" width="' + C.maskW + '" height="' + C.maskH + '" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/>';
   inner += '<rect x="' + winX + '" y="' + winY + '" width="' + C.winW + '" height="' + C.winH + '" fill="url(#mhatch2)" stroke="' + CUT + '" stroke-width="0.6"/>';
   const axisY = winY + C.winH / 2;
   inner += '<line x1="-6" y1="' + axisY + '" x2="' + (C.maskW + 6) + '" y2="' + axisY + '" stroke="#b03a30" stroke-width="0.4" stroke-dasharray="3 2"/>';
   inner += '<text x="' + (C.maskW + 8) + '" y="' + (axisY + 1) + '" font-size="3.4" fill="#b03a30">光軸</text>';
-  inner += '<text x="0" y="' + (C.maskH + 5) + '" font-size="3.4" fill="' + CUT + '">斜線の窓（61×45）を切り抜く。窓の中心は板の中心より ' + fmt(WIN_OFFSET) + 'mm 上（チェキの画面の寄り補正）。</text>';
-  const b = block('マスク板', C.maskW + ' × ' + C.maskH + ' mm', C.maskW, C.maskH, inner);
+  if (sp.M.film === 'pola') {
+    inner += '<text x="0" y="' + (C.maskH + 5) + '" font-size="3.4" fill="' + CUT + '">斜線の窓（' + C.winW + '×' + C.winH + '）を切り抜く。窓の正確な位置は、636実機のフィルム室ユニットを実測して確認してください。</text>';
+  } else {
+    inner += '<text x="0" y="' + (C.maskH + 5) + '" font-size="3.4" fill="' + CUT + '">斜線の窓（61×45）を切り抜く。窓の中心は板の中心より ' + fmt(sp.winOffset) + 'mm 上（チェキの画面の寄り補正）。</text>';
+  }
+  const b = block('マスク板' + (sp.M.film === 'pola' ? '（寸法は実測で確認）' : ''), C.maskW + ' × ' + C.maskH + ' mm', C.maskW, C.maskH, inner);
   b.h += 6;
   return b;
 }
 function wallsBlock(sp) {
-  const C = CHAMBER;
+  const C = sp.C;
   const one = '<rect x="0" y="0" width="' + C.wallD + '" height="' + C.maskH + '" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/>';
+  const fx = C.wallD * 2 + 20;
   const inner = one + '<g transform="translate(' + (C.wallD + 10) + ',0)">' + one + '</g>' +
-    '<g transform="translate(90,0)"><rect x="0" y="0" width="' + C.floorL + '" height="' + C.wallD + '" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/>' +
+    '<g transform="translate(' + fx + ',0)"><rect x="0" y="0" width="' + C.floorL + '" height="' + C.wallD + '" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/>' +
     '<g transform="translate(0,' + (C.wallD + 8) + ')"><rect x="0" y="0" width="' + C.floorL + '" height="' + C.wallD + '" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/></g></g>';
-  return block('フィルム室の壁（左右）・床・天井', '壁 ' + C.wallD + '×' + C.maskH + ' mm ×2 ／ 床・天井 ' + C.wallD + '×' + C.floorL + ' mm ×2', 190, C.maskH, inner);
+  return block('フィルム室の壁（左右）・床・天井' + (sp.M.film === 'pola' ? '（寸法は実測で確認）' : ''), '壁 ' + C.wallD + '×' + C.maskH + ' mm ×2 ／ 床・天井 ' + C.wallD + '×' + C.floorL + ' mm ×2', 190, C.maskH, inner);
 }
 function hoodBlocks(sp) {
-  // ローライフレックス型のピントフード（台形4枚）
-  const w1 = Math.round(sp.pw - 6), w2 = Math.round(sp.pd - 6), hh = 40;
+  // ローライフレックス型のピントフード（台形4枚）。幅190mmに収まるよう、並べ方を幅で切り替える。
+  const w1 = Math.round(sp.pw - 6), w2 = Math.round(sp.pd - 6), hh = 40, gap = 8;
   const trap = w => '<polygon points="10,' + hh + ' 0,0 ' + w + ',0 ' + (w - 10) + ',' + hh + '" fill="#fffdf6" stroke="' + CUT + '" stroke-width="0.55"/>';
-  const t1 = trap(w1), t2 = trap(w2);
-  const inner = '<g transform="translate(0,0)">' + t1 + '</g><g transform="translate(' + (w1 + 8) + ',0)">' + t2 + '</g>' +
-    '<g transform="translate(0,50)">' + t1 + '</g><g transform="translate(' + (w1 + 8) + ',50)">' + t2 + '</g>';
-  return block('ピントフードの側面（台形・4枚）', '前後用 ' + w1 + '×40 ／ 左右用 ' + w2 + '×40', 190, 90, inner);
+  let inner = '', y = 0;
+  for (const w of [w1, w2]) {
+    const t = trap(w);
+    if (2 * w + gap <= 188) {
+      inner += '<g transform="translate(0,' + y + ')">' + t + '</g><g transform="translate(' + (w + gap) + ',' + y + ')">' + t + '</g>';
+      y += hh + gap;
+    } else {
+      inner += '<g transform="translate(0,' + y + ')">' + t + '</g><g transform="translate(0,' + (y + hh + gap) + ')">' + t + '</g>';
+      y += (hh + gap) * 2;
+    }
+  }
+  return block('ピントフードの側面（台形・4枚）', '前後用 ' + w1 + '×40 ／ 左右用 ' + w2 + '×40', 190, y - gap, inner);
 }
 function stackSections(blocks, maxH) {
   const secs = [];
@@ -676,25 +791,34 @@ function dataSectionHTML(sp) {
     ['天板・底板', fmt(sp.pw) + ' × ' + fmt(sp.pd) + ' mm'],
     ['側板（2枚）', fmt(sp.pd) + ' × ' + fmt(sp.ph) + ' mm'],
     ['光軸高さ（外側の底から）', sp.M.axisH + ' mm'],
-    ['焦点距離 ／ 鏡胴の帯紙', state.focal + ' mm ／ 169.6 × ' + sp.barrelLen + ' mm'],
+    ['焦点距離 ／ 鏡胴の帯紙', sp.focal + ' mm ／ 169.6 × ' + sp.barrelLen + ' mm'],
     ['ピンホール径 ／ f値', 'Ø ' + sp.F.ph + ' mm ／ f/' + sp.F.fnum],
     ['35mm判換算 ／ 対角画角', '約 ' + sp.F.eq + ' mm ／ 約 ' + sp.angle.toFixed(0) + '°'],
-    ['フィルム', 'チェキmini シート86×54mm、有効画面62×46mm、ISO800'],
-    ['フィルム面の位置', 'ボディ前面から ' + FILM_PLANE + ' mm'],
-    ['マスク窓の補正', '窓の中心は板の中心より +' + fmt(WIN_OFFSET) + ' mm 上（画像中心はパック下端から36mm）'],
+    ['フィルム', sp.film.filmLabel],
+    ['フィルム面の位置', 'ボディ前面から ' + sp.film.plane + ' mm'],
+    ['マスク窓の補正', sp.M.film === 'pola' ? '窓は中央（正確な位置は実測で確認）' : '窓の中心は板の中心より +' + fmt(sp.winOffset) + ' mm 上（画像中心はパック下端から36mm）'],
     [sp.M.realName, '約 ' + sp.M.real.join(' × ') + ' mm'],
     ['実物との大きさ比べ', '幅 ' + sp.scalePct[0] + '% ／ 高さ ' + sp.scalePct[1] + '% ／ 奥行き ' + sp.scalePct[2] + '%（100%が実物と同じ大きさ）'],
   ];
+  if (sp.M.film === 'pola') {
+    rows.push(['電源', 'フィルムパックに電池が内蔵され、排出モーターはパックの電池で動きます（別電源は不要）']);
+    rows.push(['実測で確認', 'フィルム室ハウジングの内寸とマスク窓の正確な位置は、Polaroid 636 実機のフィルム室ユニットを実測して確認してください（型紙の寸法はカートリッジ公称寸法＋余裕で設計）']);
+  }
   let h = '<h3>設計データ</h3><table>' + rows.map(r => '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('') + '</table>';
-  h += '<h3>露出の目安（ISO800、f/' + sp.F.fnum + ' 前後）</h3><table><tr><th>場面</th><th>NDなし</th><th>ND8装着時</th></tr>' +
-    EXPOSURE.map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>').join('') + '</table>';
+  const expoRows = sp.M.film === 'pola' ? exposurePola(sp.F.fnum) : EXPOSURE;
+  h += '<h3>露出の目安（ISO' + sp.film.iso + '、f/' + sp.F.fnum + (sp.M.film === 'pola' ? '' : ' 前後') + '）</h3><table><tr><th>場面</th><th>NDなし</th><th>ND8装着時</th></tr>' +
+    expoRows.map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>').join('') + '</table>';
   h += '<p>屋外ではND8フィルターで露光時間を延ばすのがおすすめです（短すぎる露光は手ぶれとシャッターの開閉ムラの影響を受けます）。シャッターは手動のスライド板式です。時間を計って板をスライドさせてください。</p>';
-  if (sp.M.rollei) {
+  if (sp.M.film === 'pola' && sp.M.rollei) {
+    h += '<p>大きさについて：600フィルムのカートリッジ（107×88mm）を収めるため、幅と高さは実物のローライフレックス3.5Fより大きくなっています。奥行きは、フィルム室の分だけあれば足りるため実物より薄い設計です。</p>';
+  } else if (sp.M.film === 'pola') {
+    h += '<p>大きさについて：600フィルムはチェキminiよりずっと大きいため、ボディも実物のライカより大きくなります。マニア向けの「原寸」ではなく、600フィルムで撮るための実用サイズです。</p>';
+  } else if (sp.M.rollei) {
     h += '<p>大きさについて：この設計は実物のローライフレックス3.5F（約109×147×105mm）と、幅・高さ・奥行きのすべてがほぼ原寸（約100%）です。フィルム室はボディ前方の低い位置に収め、後方の空間は予備のフィルムパック入れとして使えます。</p>';
   } else {
     h += '<p>大きさについて：幅と高さは実物とほぼ同じですが、奥行きはチェキminiのフィルム室と排出ユニットを収めるために実物より大きくなっています（実物のフィルムは薄いため、本物のボディはもっと薄くできています）。</p>';
   }
-  h += '<div class="pwarn"><b>安全注意：</b>ジャンクチェキの分解時は、フラッシュ用コンデンサに数百ボルトの残留電荷が残っている危険があります。電池を外し、絶縁柄のドライバーで端子間を短絡して放電し、残留電荷がゼロであることを確認してから作業してください。感電のおそれがあるので、濡れた手で触らないでください。</div>';
+  h += '<div class="pwarn"><b>安全注意：</b>' + sp.film.camName + 'の分解時は、フラッシュ用コンデンサに数百ボルトの残留電荷が残っている危険があります。電池を外し' + (sp.M.film === 'pola' ? '（フィルムパックも抜き）' : '') + '、絶縁柄のドライバーで端子間を短絡して放電し、残留電荷がゼロであることを確認してから作業してください。感電のおそれがあるので、濡れた手で触らないでください。</div>';
   return h;
 }
 function stepsSectionHTML(sp) {
@@ -703,12 +827,14 @@ function stepsSectionHTML(sp) {
     'ボディ内側になる面を、つや消し黒の紙（黒画用紙・フロッキー紙）で覆い、内部を完全に黒くします。',
     '前面板の実線の円（Ø46）を切り抜き、天板の排出口は、移植する排出ユニットの出口に合わせて開けます。',
     'フィルム室を作ります。マスク板の窓（斜線部分）を切り抜き、左右の壁・床・天井を箱状に組みます。窓の中心（光軸の赤い点線）が、ボディの光軸（底から ' + sp.M.axisH + 'mm）と合う位置に取り付けてください。',
-    'ジャンクチェキから取り出したフィルム室・排出ユニットを組み込みます（安全注意を参照）。フィルムパックがマスク板の内側に密着するように調整します。',
+    sp.film.camName + 'から取り出したフィルム室・排出ユニットを組み込みます（安全注意を参照）。フィルムパックがマスク板の内側に密着するように調整します。',
     'ボディを組み立てます。背面扉（背面板）は、迷路構造の重なり＋1mm厚の黒スポンジで密閉してください。',
     '鏡胴を作ります。帯紙（169.6 × ' + sp.barrelLen + 'mm）を円筒に巻いて貼り、先端キャップ（2枚貼り）を付けます。内側は黒く塗ります。',
     'ピンホール板を作ります（下の注意参照）。完成したピンホール板をキャップ中央に貼り、鏡胴を前面板に取り付けます。NDフィルター枠は前面（直径約30mm）に付けます。',
     'シャッター板を鏡胴の前（または付け根）に、ガイド帯ではさんでスライドできるように付けます。',
-    'フィルムの装填は暗袋（ダークバッグ）の中で行います。装填したら、まず空打ちを1回してダークスライドを排出してから撮影します。',
+    sp.M.film === 'pola'
+      ? 'フィルムカートリッジは遮光されているので、装填に暗袋は要りません。カートリッジをフィルム室に収めたら、まず空打ちを1回してダークスライド（カバーシート）を排出してから撮影します。排出モーターはパック内蔵の電池で動きます。'
+      : 'フィルムの装填は暗袋（ダークバッグ）の中で行います。装填したら、まず空打ちを1回してダークスライドを排出してから撮影します。',
     '撮影は三脚に固定し、露出の目安表を見ながらシャッター板をスライドさせます。現像は排出後、数分待ちます。',
   ];
   let h = '<h3>作り方</h3><ol>' + steps.map(t => '<li>' + t + '</li>').join('') + '</ol>';
@@ -716,11 +842,14 @@ function stepsSectionHTML(sp) {
     '<li>主素材はボール紙（チップボード）の2枚貼り。角部は45°コーナー折りで合わせると、隙間なく組めます。</li>' +
     '<li>内部は完全黒化（黒画用紙・フロッキー紙・つや消し黒の塗装）。内面の反射はフレアのもとになります。</li>' +
     '<li>背面扉は迷路構造（段差の重なり）＋1mm厚の黒スポンジで密閉し、光漏れを防ぎます。</li>' +
-    '<li>フィルム室のマスク窓は、チェキの画面が上に約7mm寄っている分を補正済みです（窓の中心が板の中心より上）。</li>' +
+    (sp.M.film === 'pola'
+      ? '<li>フィルム室のマスク窓は中央に開けています。画面の正確な位置とハウジングの内寸は、636実機のフィルム室ユニットを実測して確認してください。</li>'
+      : '<li>フィルム室のマスク窓は、チェキの画面が上に約7mm寄っている分を補正済みです（窓の中心が板の中心より上）。</li>') +
     (sp.M.rollei ? '<li>ピントフードは取り外し式にすると、フィルムの排出と装填がしやすくなります。上のダミーレンズは飾りです。</li>' : '') +
     '</ul>';
   h += '<h3>ピンホール製作の注意</h3><ul>' +
-    '<li>ピンホールはアルミ缶の板に開けます。目標の径は Ø' + sp.F.ph + 'mm（焦点距離 ' + state.focal + 'mm の場合）。針やドリルで開け、バリをていねいに取ってから黒く塗装します。</li>' +
+    '<li>ピンホールはアルミ缶の板に開けます。目標の径は Ø' + sp.F.ph + 'mm（焦点距離 ' + sp.focal + 'mm の場合）。針やドリルで開け、バリをていねいに取ってから黒く塗装します。</li>' +
+    (sp.M.film === 'pola' ? '<li>ポラロイド600版のピンホール径とf値は、標準式 d＝1.9√(fλ)（λ＝550nm）で計算しています。</li>' : '') +
     '<li>完成した穴の径は、拡大撮影（スマホのマクロなど）で実測してください。径が2割ずれると、露出が約0.6段ずれてしまいます。</li>' +
     '<li>穴のふちが厚いとケラレの原因になります。板は薄いものを使い、穴の周囲をすり鉢状に薄くすると理想的です。</li></ul>';
   return h;
@@ -728,7 +857,7 @@ function stepsSectionHTML(sp) {
 function buildPrint() {
   const sp = spec(state);
   $('pTitle').textContent = 'ペーパーカメラ工房 型紙 ― ' + sp.M.name;
-  $('pSub').textContent = '焦点距離 ' + state.focal + 'mm ／ ピンホール Ø' + sp.F.ph + 'mm ／ f/' + sp.F.fnum + ' ／ 柄：' + PATTERNS[state.pattern].name + ' ／ 紙：' + THICKS[state.thick].name;
+  $('pSub').textContent = '焦点距離 ' + sp.focal + 'mm ／ ピンホール Ø' + sp.F.ph + 'mm ／ f/' + sp.F.fnum + ' ／ 柄：' + PATTERNS[state.pattern].name + ' ／ 紙：' + THICKS[state.thick].name;
   const blocks = [
     panelBlock(sp, 'front'),
     panelBlock(sp, 'back'),
